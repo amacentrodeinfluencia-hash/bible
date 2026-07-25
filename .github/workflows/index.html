@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Escritura — Lector Bíblico</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,400;0,600;1,400&family=Cormorant+Garamond:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#1F2438;
+    --ink-2:#171B29;
+    --parchment:#F1E8CF;
+    --parchment-2:#E4D6A9;
+    --parchment-3:#D9C68C;
+    --gold:#B08D3F;
+    --gold-light:#D9BD7C;
+    --burgundy:#7A2E2E;
+    --text-dark:#2B2116;
+    --text-light:#F3ECD8;
+    --text-muted:#9C9276;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color: transparent;}
+  html,body{height:100%; margin:0;}
+  body{
+    background: var(--ink);
+    color: var(--text-light);
+    font-family:'IBM Plex Sans', sans-serif;
+    overflow:hidden;
+    touch-action: pan-y;
+  }
+  #app{
+    max-width:480px;
+    margin:0 auto;
+    height:100vh;
+    height:100dvh;
+    display:flex;
+    flex-direction:column;
+    background:
+      radial-gradient(ellipse at top, #262C42 0%, var(--ink) 60%);
+    position:relative;
+  }
+
+  /* Header */
+  header{
+    padding:14px 18px 10px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    border-bottom:1px solid rgba(217,189,124,0.15);
+    flex-shrink:0;
+  }
+  header .brand{
+    font-family:'Cormorant Garamond', serif;
+    font-weight:700;
+    font-size:22px;
+    letter-spacing:0.5px;
+    color:var(--gold-light);
+  }
+  header .brand small{
+    display:block;
+    font-family:'IBM Plex Sans', sans-serif;
+    font-size:9px;
+    letter-spacing:2.5px;
+    color:var(--text-muted);
+    font-weight:500;
+    margin-top:2px;
+  }
+  #statusPill{
+    font-size:10px;
+    padding:5px 10px;
+    border-radius:20px;
+    border:1px solid rgba(217,189,124,0.3);
+    color:var(--text-muted);
+    display:flex;
+    align-items:center;
+    gap:5px;
+    white-space:nowrap;
+  }
+  #statusPill .dot{
+    width:6px; height:6px; border-radius:50%;
+    background:#6b8f6b;
+    flex-shrink:0;
+  }
+  #statusPill.offline .dot{ background:#a35a4a; }
+
+  /* Selector strips (book / chapter / verse) */
+  .selector{
+    display:grid;
+    grid-template-columns: 44px 1fr 44px;
+    align-items:stretch;
+    border-bottom:1px solid rgba(217,189,124,0.1);
+    position:relative;
+    user-select:none;
+    flex-shrink:0;
+  }
+  .selector .side{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    color:rgba(217,189,124,0.35);
+    font-size:18px;
+  }
+  .selector .main{
+    text-align:center;
+    padding:9px 4px;
+    cursor:pointer;
+    position:relative;
+  }
+  .selector .eyebrow{
+    font-size:9px;
+    letter-spacing:2.5px;
+    color:var(--gold);
+    font-weight:600;
+    text-transform:uppercase;
+  }
+  .selector h2{
+    font-family:'Cormorant Garamond', serif;
+    font-weight:700;
+    font-size:21px;
+    margin:1px 0 0;
+    color:var(--text-light);
+    transition: opacity .15s ease;
+  }
+  .selector .sub{
+    font-size:10px;
+    color:var(--text-muted);
+    margin-top:1px;
+    display:block;
+  }
+  #bookSel{ padding-top:12px; padding-bottom:12px; }
+  #bookSel h2{ font-size:23px; }
+  .selector.dragging h2{ opacity:.5; }
+
+  /* Reading area */
+  #reading{
+    flex:1;
+    overflow-y:auto;
+    padding:22px 22px 90px;
+    -webkit-overflow-scrolling:touch;
+    background:
+      linear-gradient(180deg, rgba(241,232,207,0.02), rgba(241,232,207,0) 120px);
+  }
+  #readingContent{
+    font-family:'Spectral', serif;
+    font-size:18px;
+    line-height:1.75;
+    color:#EDE4C8;
+  }
+  #readingContent .vnum{
+    font-family:'IBM Plex Sans', sans-serif;
+    font-size:11px;
+    font-weight:600;
+    color:var(--gold);
+    vertical-align:super;
+    margin-right:3px;
+  }
+  #readingContent .v{ display:inline; }
+  #readingContent .v.active{
+    background:rgba(176,141,63,0.22);
+    border-radius:4px;
+    box-shadow:0 0 0 4px rgba(176,141,63,0.22);
+  }
+  #readingContent .dropcap{
+    float:left;
+    font-family:'Cormorant Garamond', serif;
+    font-size:58px;
+    line-height:44px;
+    font-weight:700;
+    color:var(--gold-light);
+    padding:4px 8px 0 0;
+  }
+  #readingContent p{ margin:0 0 14px; }
+  .ref-tag{
+    font-family:'IBM Plex Sans', sans-serif;
+    font-size:11px;
+    letter-spacing:1.5px;
+    text-transform:uppercase;
+    color:var(--text-muted);
+    margin-bottom:14px;
+  }
+  .msg{
+    font-family:'IBM Plex Sans', sans-serif;
+    font-size:14px;
+    color:var(--text-muted);
+    text-align:center;
+    margin-top:60px;
+    line-height:1.6;
+  }
+  .msg b{ color:var(--gold-light); }
+  .spinner{
+    width:26px;height:26px;
+    border:2px solid rgba(217,189,124,0.25);
+    border-top-color:var(--gold);
+    border-radius:50%;
+    margin:60px auto 14px;
+    animation:spin 0.8s linear infinite;
+  }
+  @keyframes spin{ to{ transform:rotate(360deg);} }
+
+  /* Footer status bar */
+  footer{
+    position:absolute;
+    bottom:0; left:0; right:0;
+    max-width:480px;
+    margin:0 auto;
+    padding:9px 18px calc(9px + env(safe-area-inset-bottom));
+    background:linear-gradient(0deg, var(--ink-2) 70%, transparent);
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    gap:8px;
+    font-size:10.5px;
+    color:var(--text-muted);
+    pointer-events:none;
+  }
+  footer .cache-badge{
+    color:var(--gold);
+    font-weight:600;
+  }
+
+  /* Overlay picker */
+  #overlay{
+    position:absolute; inset:0;
+    background:rgba(10,12,20,0.88);
+    backdrop-filter: blur(3px);
+    z-index:20;
+    display:flex;
+    flex-direction:column;
+    opacity:0; pointer-events:none;
+    transition:opacity .18s ease;
+  }
+  #overlay.open{ opacity:1; pointer-events:auto; }
+  #overlay .ov-header{
+    padding:16px 20px 10px;
+    display:flex; justify-content:space-between; align-items:center;
+    border-bottom:1px solid rgba(217,189,124,0.15);
+  }
+  #overlay .ov-title{
+    font-family:'Cormorant Garamond', serif;
+    font-size:20px; font-weight:700; color:var(--gold-light);
+  }
+  #overlay .ov-close{
+    color:var(--text-muted);
+    font-size:22px;
+    line-height:1;
+    padding:4px 8px;
+    cursor:pointer;
+  }
+  #overlay .ov-list{
+    flex:1; overflow-y:auto;
+    padding:6px 10px 30px;
+  }
+  #overlay .ov-item{
+    padding:12px 12px;
+    border-radius:8px;
+    font-size:15px;
+    color:var(--text-light);
+    cursor:pointer;
+    display:flex; justify-content:space-between; align-items:center;
+  }
+  #overlay .ov-item.current{
+    background:rgba(176,141,63,0.18);
+    color:var(--gold-light);
+    font-weight:600;
+  }
+  #overlay .ov-item .tick{ color:var(--gold); font-size:12px; }
+  #overlay .ov-list.grid{
+    display:grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap:6px;
+  }
+  #overlay .ov-list.grid .ov-item{
+    justify-content:center;
+    text-align:center;
+    padding:12px 4px;
+    background:rgba(255,255,255,0.03);
+  }
+
+  .hint{
+    text-align:center;
+    font-size:10px;
+    color:var(--text-muted);
+    padding:6px 0 2px;
+    letter-spacing:0.5px;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <header>
+    <div class="brand">Escritura<small>REINA-VALERA 1960</small></div>
+    <div id="statusPill"><span class="dot"></span><span id="statusText">Conectado</span></div>
+  </header>
+
+  <div class="selector" id="bookSel" data-type="book">
+    <div class="side" id="bookPrevIcon">‹</div>
+    <div class="main" id="bookMain">
+      <div class="eyebrow">Libro</div>
+      <h2 id="bookName">Génesis</h2>
+      <span class="sub" id="bookPos">1 de 66 · Toca para elegir</span>
+    </div>
+    <div class="side" id="bookNextIcon">›</div>
+  </div>
+
+  <div class="selector" id="chapSel" data-type="chapter">
+    <div class="side" id="chapPrevIcon">‹</div>
+    <div class="main" id="chapMain">
+      <div class="eyebrow">Capítulo</div>
+      <h2 id="chapName">1</h2>
+      <span class="sub" id="chapPos">de 50</span>
+    </div>
+    <div class="side" id="chapNextIcon">›</div>
+  </div>
+
+  <div class="selector" id="verseSel" data-type="verse">
+    <div class="side" id="versePrevIcon">‹</div>
+    <div class="main" id="verseMain">
+      <div class="eyebrow">Versículo</div>
+      <h2 id="verseName">Todo el capítulo</h2>
+      <span class="sub" id="versePos">31 versículos</span>
+    </div>
+    <div class="side" id="verseNextIcon">›</div>
+  </div>
+
+  <div class="hint">deslice cada franja ‹ › para navegar</div>
+
+  <section id="reading"><div id="readingContent"></div></section>
+
+  <footer>
+    <span id="cacheStatus"></span>
+  </footer>
+
+  <div id="overlay">
+    <div class="ov-header">
+      <div class="ov-title" id="ovTitle">Elegir libro</div>
+      <div class="ov-close" id="ovClose">✕</div>
+    </div>
+    <div class="ov-list" id="ovList"></div>
+  </div>
+
+</div>
+
+<script>
+(function(){
+
+  const TRANSLATION = "RV1960";
+
+  const BOOKS = [
+    ["Génesis",50],["Éxodo",40],["Levítico",27],["Números",36],["Deuteronomio",34],
+    ["Josué",24],["Jueces",21],["Rut",4],["1 Samuel",31],["2 Samuel",24],
+    ["1 Reyes",22],["2 Reyes",25],["1 Crónicas",29],["2 Crónicas",36],["Esdras",10],
+    ["Nehemías",13],["Ester",10],["Job",42],["Salmos",150],["Proverbios",31],
+    ["Eclesiastés",12],["Cantares",8],["Isaías",66],["Jeremías",52],["Lamentaciones",5],
+    ["Ezequiel",48],["Daniel",12],["Oseas",14],["Joel",3],["Amós",9],
+    ["Abdías",1],["Jonás",4],["Miqueas",7],["Nahúm",3],["Habacuc",3],
+    ["Sofonías",3],["Hageo",2],["Zacarías",14],["Malaquías",4],
+    ["Mateo",28],["Marcos",16],["Lucas",24],["Juan",21],["Hechos",28],
+    ["Romanos",16],["1 Corintios",16],["2 Corintios",13],["Gálatas",6],["Efesios",6],
+    ["Filipenses",4],["Colosenses",4],["1 Tesalonicenses",5],["2 Tesalonicenses",3],["1 Timoteo",6],
+    ["2 Timoteo",4],["Tito",3],["Filemón",1],["Hebreos",13],["Santiago",5],
+    ["1 Pedro",5],["2 Pedro",3],["1 Juan",5],["2 Juan",1],["3 Juan",1],
+    ["Judas",1],["Apocalipsis",22]
+  ].map((b,i)=>({ id: i+1, name: b[0], chapters: b[1] }));
+
+  let state = {
+    book: 1,
+    chapter: 1,
+    verse: 0,       // 0 = todo el capítulo
+    verses: [],     // current chapter verse objects [{verse,text}]
+    loading: false
+  };
+
+  const $ = id => document.getElementById(id);
+  const bookName = $('bookName'), bookPos = $('bookPos');
+  const chapName = $('chapName'), chapPos = $('chapPos');
+  const verseName = $('verseName'), versePos = $('versePos');
+  const readingContent = $('readingContent');
+  const cacheStatus = $('cacheStatus');
+  const statusPill = $('statusPill'), statusText = $('statusText');
+
+  function bookInfo(id){ return BOOKS[id-1]; }
+
+  // ---------- Persistent storage (device cache) ----------
+  async function cacheGet(key){
+    try{
+      const r = await window.storage.get(key, false);
+      return r ? JSON.parse(r.value) : null;
+    }catch(e){ return null; }
+  }
+  async function cacheSet(key, value){
+    try{ await window.storage.set(key, JSON.stringify(value), false); }
+    catch(e){ /* silent */ }
+  }
+
+  function chapterKey(book, chapter){
+    return `${TRANSLATION}:${book}:${chapter}`;
+  }
+
+  // ---------- Networking ----------
+  function isOnline(){ return navigator.onLine; }
+
+  async function fetchChapterFromNetwork(book, chapter){
+    const url = `https://bolls.life/get-text/${TRANSLATION}/${book}/${chapter}/`;
+    const res = await fetch(url);
+    if(!res.ok) throw new Error('network');
+    const data = await res.json();
+    return data.map(v => ({ verse: v.verse, text: stripHtml(v.text) }));
+  }
+
+  function stripHtml(html){
+    const tmp = document.createElement('div');
+    tmp.innerHTML = html;
+    return tmp.textContent || tmp.innerText || '';
+  }
+
+  // ---------- Load chapter (cache-first, per requirements) ----------
+  async function loadChapter(book, chapter){
+    state.loading = true;
+    renderStrips();
+    renderLoading();
+
+    const key = chapterKey(book, chapter);
+    let verses = await cacheGet(key);
+    let fromCache = !!verses;
+
+    if(!verses){
+      if(!isOnline()){
+        state.loading = false;
+        renderOfflineMissing();
+        updateStatusPill();
+        return;
+      }
+      try{
+        verses = await fetchChapterFromNetwork(book, chapter);
+        await cacheSet(key, verses);
+      }catch(e){
+        state.loading = false;
+        renderError();
+        updateStatusPill();
+        return;
+      }
+    }
+
+    state.verses = verses;
+    state.loading = false;
+    if(state.verse > verses.length) state.verse = 0;
+    await cacheSet('lastPosition', { book: state.book, chapter: state.chapter, verse: state.verse });
+    renderStrips();
+    renderContent(fromCache);
+    updateStatusPill(fromCache);
+  }
+
+  // ---------- Rendering ----------
+  function renderStrips(){
+    const b = bookInfo(state.book);
+    bookName.textContent = b.name;
+    bookPos.textContent = `${state.book} de 66 · Toca para elegir`;
+
+    chapName.textContent = state.chapter;
+    chapPos.textContent = `de ${b.chapters}`;
+
+    if(state.verse === 0){
+      verseName.textContent = 'Todo el capítulo';
+      versePos.textContent = state.verses.length ? `${state.verses.length} versículos` : '\u00A0';
+    }else{
+      verseName.textContent = state.verse;
+      versePos.textContent = `de ${state.verses.length || '?'}`;
+    }
+  }
+
+  function renderLoading(){
+    readingContent.innerHTML = `<div class="spinner"></div><div class="msg">Buscando <b>${bookInfo(state.book).name} ${state.chapter}</b>…</div>`;
+  }
+
+  function renderOfflineMissing(){
+    readingContent.innerHTML = `<div class="msg">📡 Sin conexión.<br>Este pasaje (<b>${bookInfo(state.book).name} ${state.chapter}</b>) aún no está guardado en el dispositivo.<br>Conéctate una vez a Internet para descargarlo y quedará disponible sin conexión la próxima vez.</div>`;
+  }
+
+  function renderError(){
+    readingContent.innerHTML = `<div class="msg">No se pudo obtener el texto en este momento.<br>Intenta nuevamente.</div>`;
+  }
+
+  function renderContent(fromCache){
+    const b = bookInfo(state.book);
+    let html = `<div class="ref-tag">${b.name} ${state.chapter}${state.verse ? ':' + state.verse : ''} &nbsp;·&nbsp; RV1960</div><p>`;
+
+    const list = state.verse === 0 ? state.verses : state.verses.filter(v => v.verse === state.verse);
+
+    list.forEach((v, idx) => {
+      const isDropcap = state.verse === 0 && idx === 0;
+      const text = v.text.trim();
+      if(isDropcap && text.length > 0){
+        const first = text[0];
+        const rest = text.slice(1);
+        html += `<span class="v"><span class="vnum">${v.verse}</span><span class="dropcap">${first}</span>${escapeHtml(rest)} </span>`;
+      }else{
+        html += `<span class="v"><span class="vnum">${v.verse}</span>${escapeHtml(text)} </span>`;
+      }
+    });
+    html += `</p>`;
+    readingContent.innerHTML = html;
+    $('reading').scrollTop = 0;
+  }
+
+  function escapeHtml(s){
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  function updateStatusPill(fromCache){
+    if(!isOnline()){
+      statusPill.classList.add('offline');
+      statusText.textContent = 'Sin conexión';
+    }else{
+      statusPill.classList.remove('offline');
+      statusText.textContent = 'Conectado';
+    }
+    if(state.loading){
+      cacheStatus.textContent = '';
+    }else if(fromCache === true){
+      cacheStatus.innerHTML = '<span class="cache-badge">📥 Guardado en el dispositivo</span>';
+    }else if(fromCache === false){
+      cacheStatus.innerHTML = '<span class="cache-badge">☁️ Descargado ahora</span>';
+    }
+  }
+
+  window.addEventListener('online', ()=>updateStatusPill());
+  window.addEventListener('offline', ()=>updateStatusPill());
+
+  // ---------- Navigation ----------
+  function goBook(delta){
+    let nb = state.book + delta;
+    if(nb < 1) nb = 66;
+    if(nb > 66) nb = 1;
+    state.book = nb;
+    state.chapter = 1;
+    state.verse = 0;
+    loadChapter(state.book, state.chapter);
+  }
+  function goChapter(delta){
+    const max = bookInfo(state.book).chapters;
+    let nc = state.chapter + delta;
+    if(nc < 1 || nc > max) return; // clamp, no wrap across books via chapter strip
+    state.chapter = nc;
+    state.verse = 0;
+    loadChapter(state.book, state.chapter);
+  }
+  function goVerse(delta){
+    const max = state.verses.length;
+    if(!max) return;
+    let nv = state.verse + delta;
+    if(nv < 0) nv = 0;
+    if(nv > max) nv = max;
+    state.verse = nv;
+    renderStrips();
+    renderContent();
+  }
+
+  // ---------- Swipe handling ----------
+  function attachSwipe(el, onLeft, onRight, onTap){
+    let startX = 0, startY = 0, dx = 0, dragging = false, moved=false;
+    el.addEventListener('pointerdown', e => {
+      startX = e.clientX; startY = e.clientY; dx = 0; dragging = true; moved=false;
+      el.classList.add('dragging');
+    });
+    el.addEventListener('pointermove', e => {
+      if(!dragging) return;
+      dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      if(Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 6) moved = true;
+    });
+    function end(e){
+      if(!dragging) return;
+      dragging = false;
+      el.classList.remove('dragging');
+      if(moved){
+        if(dx < -40) onLeft();
+        else if(dx > 40) onRight();
+      }else{
+        onTap && onTap();
+      }
+      dx = 0;
+    }
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointerleave', ()=>{ if(dragging){ dragging=false; el.classList.remove('dragging'); } });
+  }
+
+  attachSwipe($('bookSel'), ()=>goBook(1), ()=>goBook(-1), ()=>openPicker('book'));
+  attachSwipe($('chapSel'), ()=>goChapter(1), ()=>goChapter(-1), ()=>openPicker('chapter'));
+  attachSwipe($('verseSel'), ()=>goVerse(1), ()=>goVerse(-1), ()=>openPicker('verse'));
+
+  $('bookPrevIcon').addEventListener('click', ()=>goBook(-1));
+  $('bookNextIcon').addEventListener('click', ()=>goBook(1));
+  $('chapPrevIcon').addEventListener('click', ()=>goChapter(-1));
+  $('chapNextIcon').addEventListener('click', ()=>goChapter(1));
+  $('versePrevIcon').addEventListener('click', ()=>goVerse(-1));
+  $('verseNextIcon').addEventListener('click', ()=>goVerse(1));
+
+  // ---------- Picker overlay (tap a strip to jump directly) ----------
+  const overlay = $('overlay'), ovTitle = $('ovTitle'), ovList = $('ovList');
+
+  function openPicker(type){
+    ovList.classList.remove('grid');
+    ovList.innerHTML = '';
+    if(type === 'book'){
+      ovTitle.textContent = 'Elegir libro';
+      BOOKS.forEach(b=>{
+        const item = document.createElement('div');
+        item.className = 'ov-item' + (b.id === state.book ? ' current' : '');
+        item.innerHTML = `<span>${b.name}</span>${b.id===state.book?'<span class="tick">●</span>':''}`;
+        item.addEventListener('click', ()=>{
+          state.book = b.id; state.chapter = 1; state.verse = 0;
+          closePicker(); loadChapter(state.book, state.chapter);
+        });
+        ovList.appendChild(item);
+      });
+    }else if(type === 'chapter'){
+      ovTitle.textContent = `Capítulo — ${bookInfo(state.book).name}`;
+      ovList.classList.add('grid');
+      const max = bookInfo(state.book).chapters;
+      for(let c=1;c<=max;c++){
+        const item = document.createElement('div');
+        item.className = 'ov-item' + (c===state.chapter?' current':'');
+        item.textContent = c;
+        item.addEventListener('click', ()=>{
+          state.chapter = c; state.verse = 0;
+          closePicker(); loadChapter(state.book, state.chapter);
+        });
+        ovList.appendChild(item);
+      }
+    }else if(type === 'verse'){
+      ovTitle.textContent = `Versículo — ${bookInfo(state.book).name} ${state.chapter}`;
+      ovList.classList.add('grid');
+      const all = document.createElement('div');
+      all.className = 'ov-item' + (state.verse===0?' current':'');
+      all.style.gridColumn = '1 / -1';
+      all.textContent = 'Todo el capítulo';
+      all.addEventListener('click', ()=>{ state.verse=0; closePicker(); renderStrips(); renderContent(); });
+      ovList.appendChild(all);
+      state.verses.forEach(v=>{
+        const item = document.createElement('div');
+        item.className = 'ov-item' + (v.verse===state.verse?' current':'');
+        item.textContent = v.verse;
+        item.addEventListener('click', ()=>{ state.verse=v.verse; closePicker(); renderStrips(); renderContent(); });
+        ovList.appendChild(item);
+      });
+    }
+    overlay.classList.add('open');
+  }
+  function closePicker(){ overlay.classList.remove('open'); }
+  $('ovClose').addEventListener('click', closePicker);
+
+  // ---------- Init ----------
+  async function init(){
+    const last = await cacheGet('lastPosition');
+    if(last && last.book && last.chapter){
+      state.book = last.book; state.chapter = last.chapter; state.verse = last.verse || 0;
+    }
+    updateStatusPill();
+    renderStrips();
+    loadChapter(state.book, state.chapter);
+  }
+  init();
+
+})();
+</script>
+</body>
+</html>
